@@ -52,8 +52,8 @@ Inner-product FE, where a key for y decrypts a ciphertext of x to ⟨x, y⟩:
 | Kim, Kim and Seo | `ipfe/kks` | full | SXDH | [TCS 2019](https://doi.org/10.1016/j.tcs.2019.03.016) |
 | Acharya et al. | `ipfe/opt` | full | generic group model | [CiC 2025](https://doi.org/10.62056/abe0zo-3y) |
 
-Kim et al. needs n ≥ 2, since at n = 1 anyone can search for a small x without a key, and its keys and ciphertexts
-show whether their vector is all zero.
+Kim et al. rejects n = 1, where anyone could find a small x without a key. At any n, its keys and ciphertexts show
+whether their vector is all zero.
 
 Quadratic FE, where a key for a matrix F decrypts a ciphertext of (x, y) to xᵀFy and anyone with the public key can
 encrypt:
