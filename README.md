@@ -20,12 +20,11 @@ result, ok := opt.Decrypt(table, sk, ct)
 
 ## What functional encryption is for
 
-In ordinary encryption a key decrypts everything or nothing. In functional encryption the holder of the master key
-issues keys for specific functions: a key for the vector y, applied to an encryption of x, yields ⟨x, y⟩ and nothing
-else about x. That is enough for weighted sums, statistics or a linear classifier over data the computing party never
-sees; quadratic FE extends it to degree-2 polynomials such as xᵀFy, and a function-hiding scheme also hides y, so
-neither side learns the other's vector. The inner-product schemes here are secret-key (`Encrypt` takes the master key),
-the quadratic schemes public-key, and all rely on bilinear pairings, hence pairing-friendly curves such as BLS12-381.
+The holder of the master key issues keys for specific functions: a key for the vector y, applied to an encryption of
+x, yields only ⟨x, y⟩. That is enough for weighted sums, statistics or a linear classifier over data the computing
+party never sees; quadratic FE extends it to degree-2 polynomials such as xᵀFy, and a function-hiding scheme also
+hides y, so neither side learns the other's vector. The inner-product schemes here are secret-key (`Encrypt` takes the
+master key) and the quadratic schemes public-key.
 
 ## Highlights
 
@@ -35,9 +34,9 @@ the quadratic schemes public-key, and all rely on bilinear pairings, hence pairi
   product in about 1 ms, and 16 goroutines sharing one key reach about 7,700 decryptions per second.
 - **Safe to share.** Keys and lookup tables never change after they are built, and CI runs every test under the race
   detector.
-- **Hardened serialization.** Every key and ciphertext implements `encoding.BinaryMarshaler`, and decoding rejects
-  truncated, trailing, out-of-range and off-curve input without allocating from untrusted lengths. CI also runs the
-  tests as 32-bit to catch overflow.
+- **Hardened serialization.** Every key and ciphertext except prepared keys implements `encoding.BinaryMarshaler`, and
+  decoding rejects truncated, trailing, out-of-range and off-curve input without allocating from untrusted lengths.
+  CI also runs the tests as 32-bit to catch overflow.
 - **100% statement coverage** in CI, with `gofmt` and `go vet`.
 
 ## Schemes
@@ -53,6 +52,9 @@ Inner-product FE, where a key for y decrypts a ciphertext of x to ⟨x, y⟩:
 | Kim, Kim and Seo | `ipfe/kks` | full | SXDH | [TCS 2019](https://doi.org/10.1016/j.tcs.2019.03.016) |
 | Acharya et al. | `ipfe/opt` | full | generic group model | [CiC 2025](https://doi.org/10.62056/abe0zo-3y) |
 
+Kim et al. needs n ≥ 2, since at n = 1 anyone can search for a small x without a key, and its keys and ciphertexts
+show whether their vector is all zero.
+
 Quadratic FE, where a key for a matrix F decrypts a ciphertext of (x, y) to xᵀFy and anyone with the public key can
 encrypt:
 
@@ -67,12 +69,14 @@ encrypt:
 
 - Every scheme has `Setup`, `KeyGen`, `Encrypt`, `Prepare` and `Decrypt`. `Setup`, `KeyGen` and `Encrypt` return an
   error wrapping `group.ErrShape` for a bad length or shape.
-- `Decrypt` returns `false` when the result is outside the searched range. Bishop et al. and Kim et al. take the range
-  directly; the others share one `group.DlogTable` built over `Base()` (Tomida et al.: `msk.Base()`).
+- `Decrypt` returns `false` when the result is outside the searched range, and panics if the key and ciphertext
+  differ in n. Bishop et al. and Kim et al. take the range directly; the others share one `group.DlogTable` built over
+  `Base()` (Tomida et al.: `msk.Base()`).
 - `Prepare(sk)` precomputes a key's pairing work once, and `Decrypt` accepts either the key or the prepared key.
 - An encoding is n as a 4-byte big-endian integer, then the fields in declaration order with every length derived
   from n. Decoding errors match `group.ErrShape` (an n of 0) or the sentinels in `group/encoding.go` with
   `errors.Is`.
+- Arithmetic on secrets is not constant-time.
 
 ## Build and test
 
@@ -83,13 +87,11 @@ go test -run '^$' -bench . ./test
 
 ## The PFE family
 
-LibPFE, GoPFE, RustPFE and CudaPFE implement the same eight inner-product and quadratic functional encryption
-schemes. LibPFE, GoPFE and RustPFE share test cases and benchmark inputs, and CudaPFE batches the schemes on CPUs
-and NVIDIA GPUs.
+All four libraries implement the same eight schemes. LibPFE, GoPFE and RustPFE share test cases and benchmark inputs.
 
 | Repository | Language | Pairing backend | Role |
 | --- | --- | --- | --- |
-| [LibPFE](https://github.com/WeiqiNs/LibPFE) | C++20 | [LibRBP](https://github.com/WeiqiNs/LibRBP) | The eight schemes as header-only templates over any LibRBP curve |
-| **GoPFE** (this repo) | Go | [gnark-crypto](https://github.com/Consensys/gnark-crypto) | The eight schemes on BLS12-381, parallel across `GOMAXPROCS` |
-| [RustPFE](https://github.com/WeiqiNs/RustPFE) | Rust, Python | [arkworks](https://github.com/arkworks-rs/algebra) | The eight schemes in safe Rust over any arkworks pairing curve, with a PyO3 Python binding |
-| [CudaPFE](https://github.com/WeiqiNs/CudaPFE) | C++20, CUDA | Own BLS12-381 arithmetic on [sppark](https://github.com/supranational/sppark) fields | The eight schemes batched on a CPU or NVIDIA GPU engine |
+| [LibPFE](https://github.com/WeiqiNs/LibPFE) | C++20 | [LibRBP](https://github.com/WeiqiNs/LibRBP) | Header-only templates over any LibRBP curve |
+| **GoPFE** (this repo) | Go | [gnark-crypto](https://github.com/Consensys/gnark-crypto) | BLS12-381, parallel across `GOMAXPROCS` |
+| [RustPFE](https://github.com/WeiqiNs/RustPFE) | Rust, Python | [arkworks](https://github.com/arkworks-rs/algebra) | Safe Rust over any arkworks pairing curve, with a PyO3 Python binding |
+| [CudaPFE](https://github.com/WeiqiNs/CudaPFE) | C++20, CUDA | Own BLS12-381 arithmetic on [sppark](https://github.com/supranational/sppark) fields | Batches on a CPU or NVIDIA GPU engine |
