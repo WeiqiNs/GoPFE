@@ -35,6 +35,7 @@ type innerProduct[M, K encoding.BinaryMarshaler, P any, C encoding.BinaryMarshal
 	encrypt    func(M, []int64) (C, error)
 	prepare    func(K) P
 	decryptors decryptors[M, K, P, C]
+	minN       int // the smallest dimension setup accepts, if not 1
 }
 
 type quadratic[PK, M, K encoding.BinaryMarshaler, P any, C encoding.BinaryMarshaler] struct {
@@ -114,6 +115,7 @@ var innerProductSchemes = []scheme{
 	innerProduct[kim.MasterKey, kim.Key, kim.PreparedKey, kim.Ciphertext]{
 		name: "Kim et al.", setup: kim.Setup, keyGen: kim.KeyGen, encrypt: kim.Encrypt, prepare: kim.Prepare,
 		decryptors: rangeDecryptors[kim.MasterKey](kim.Decrypt[kim.Key], kim.Decrypt[kim.PreparedKey]),
+		minN:       2,
 	},
 	innerProduct[lin.MasterKey, lin.Key, lin.PreparedKey, lin.Ciphertext]{
 		name: "Lin", setup: lin.Setup, keyGen: lin.KeyGen, encrypt: lin.Encrypt, prepare: lin.Prepare,

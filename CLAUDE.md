@@ -58,8 +58,9 @@ CudaPFE.
 
 ## Design facts
 
-- Input errors are returned, not panicked: `Setup` gets `ErrShape` from `group.CheckDimension`, and `KeyGen`/`Encrypt`
-  get it from `IntVector`/`IntMatrix`, which also reject a zero-value key's n of 0 (cases `RejectsDimensionsBelowOne`,
+- Input errors are returned, not panicked: `Setup` gets `ErrShape` from `group.CheckDimension` (`kim.Setup` also rejects
+  n = 1, where the scheme hides nothing), and `KeyGen`/`Encrypt`
+  get it from `IntVector`/`IntMatrix`, which also reject a zero-value key's n of 0 (cases `RejectsDimensionsBelowOne`/`BelowTheMinimum`,
   `RejectsVectorsOfTheWrongLength`, `RejectsInputsOfTheWrongShape`). `IntMatrix` checks every row length before it
   allocates the n² entries (`TestIntMatrixRejectsShortRowsBeforeAllocating`, a panic on 32-bit without it). Mismatched
   internal lengths, including `Decrypt` on a key and ciphertext of different n, panic in `group.mustMatch`;

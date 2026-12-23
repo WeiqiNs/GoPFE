@@ -64,9 +64,11 @@ func (s innerProduct[M, K, P, C]) test(t *testing.T) {
 		}
 	})
 
-	t.Run("RejectsDimensionsBelowOne", func(t *testing.T) {
-		if _, err := s.setup(0); !errors.Is(err, group.ErrShape) {
-			t.Errorf("setup(0): got %v, want ErrShape", err)
+	t.Run("RejectsDimensionsBelowTheMinimum", func(t *testing.T) {
+		for n := range max(1, s.minN) {
+			if _, err := s.setup(n); !errors.Is(err, group.ErrShape) {
+				t.Errorf("setup(%d): got %v, want ErrShape", n, err)
+			}
 		}
 		var zero M
 		if _, err := s.keyGen(zero, nil); !errors.Is(err, group.ErrShape) {
@@ -102,13 +104,16 @@ func (s innerProduct[M, K, P, C]) test(t *testing.T) {
 		rejectsTruncated(t, sk)
 		rejectsTruncated(t, ct)
 
-		msk = must(s.setup(1))
+		n := max(1, s.minN)
+		function, message := make([]int64, n), make([]int64, n)
+		function[0], message[0] = -3, 7
+		msk = must(s.setup(n))
 		restored = roundTrip(t, msk)
-		sk = roundTrip(t, must(s.keyGen(restored, []int64{-3})))
-		ct = roundTrip(t, must(s.encrypt(msk, []int64{7})))
+		sk = roundTrip(t, must(s.keyGen(restored, function)))
+		ct = roundTrip(t, must(s.encrypt(msk, message)))
 		decrypt, _ = s.decryptors(restored, -100, 100)
 		if got, ok := decrypt(sk, ct); got != -21 || !ok {
-			t.Errorf("n = 1: got (%d, %v), want (-21, true)", got, ok)
+			t.Errorf("n = %d: got (%d, %v), want (-21, true)", n, got, ok)
 		}
 	})
 

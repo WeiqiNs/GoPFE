@@ -1,6 +1,10 @@
 package kim
 
-import "github.com/WeiqiNs/GoPFE/group"
+import (
+	"fmt"
+
+	"github.com/WeiqiNs/GoPFE/group"
+)
 
 type MasterKey struct {
 	n   int
@@ -32,8 +36,9 @@ type DecryptionKey interface {
 }
 
 func Setup(n int) (MasterKey, error) {
-	if err := group.CheckDimension(n); err != nil {
-		return MasterKey{}, err
+	// A 1x1 matrix cancels against its own determinant: ciphertexts become (g^beta, g^(beta*x)), which hides nothing.
+	if n < 2 {
+		return MasterKey{}, fmt.Errorf("%w: dimension %d is below 2, where Kim et al. hides nothing", group.ErrShape, n)
 	}
 	b, inverse, det := group.RandomInvertible(n)
 	return MasterKey{n: n, det: det, b: b, bi: inverse.Scale(det).Transpose()}, nil
